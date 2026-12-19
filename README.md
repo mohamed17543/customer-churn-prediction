@@ -20,7 +20,8 @@ project_root/
 ├── data/
 │   └── WA_Fn-UseC_-Telco-Customer-Churn.csv
 ├── customer-churn-prediction.ipynb  # EDA + modeling (run all cells to create the model)
-├── requirements.txt
+├── requirements.txt               # app runtime (Streamlit Cloud uses this)
+├── requirements-dev.txt           # + notebook libraries
 ├── README.md
 └── .gitignore
 ```
@@ -33,7 +34,7 @@ Tested on **Python 3.10** (3.11 and 3.12 should also work with these pins, but w
 python -m venv venv
 venv\Scripts\activate          # Windows
 # source venv/bin/activate     # Linux / macOS
-pip install -r requirements.txt
+pip install -r requirements-dev.txt   # notebook + app (use requirements.txt for the app only)
 jupyter notebook
 ```
 
