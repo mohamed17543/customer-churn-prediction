@@ -1,5 +1,7 @@
 # Customer Churn Prediction
 
+**Live demo:** https://customer-churn-prediction-pr0ject.streamlit.app/
+
 Predict whether a customer will stop using a service (telecom / banking) from usage patterns, account information, and support interactions.
 
 - **Task:** Binary classification (Churn = 1 / Stay = 0) on **imbalanced data**
