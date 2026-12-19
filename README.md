@@ -100,9 +100,3 @@ pipe.fit(Xtr, ytr)
 print(classification_report(yte, pipe.predict(Xte)))
 print("ROC-AUC:", roc_auc_score(yte, pipe.predict_proba(Xte)[:, 1]))
 ```
-
-## Team Split (suggested)
-
-- Member 1: EDA, cleaning, visualization
-- Member 2: preprocessing, imbalance handling (SMOTE / weights), modeling
-- Member 3: evaluation, threshold tuning, report / presentation
