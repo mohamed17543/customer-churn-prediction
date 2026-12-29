@@ -2,17 +2,53 @@
 
 **Live demo:** https://customer-churn-prediction-pr0ject.streamlit.app/
 
-Predict whether a customer will stop using a service (telecom / banking) from usage patterns, account information, and support interactions.
+Predicts whether a telecom customer is likely to leave, from account details, services and billing. The model is served in a Streamlit app.
 
-- **Task:** Binary classification (Churn = 1 / Stay = 0) on **imbalanced data**
-- **Difficulty:** Medium
-- **Team size:** 2-3
-- **Datasets:** [Telco Customer Churn (IBM)](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) or [Bank Customer Churn](https://www.kaggle.com/datasets/shantanudhakadd/bank-customer-churn-prediction)
+- **Task:** binary classification on imbalanced data (26.5% of customers churned)
+- **Dataset:** [Telco Customer Churn (IBM)](https://www.kaggle.com/datasets/blastchar/telco-customer-churn), 7,043 customers
+
+## Results
+
+Final model: a soft-voting ensemble (Gradient Boosting, Logistic Regression, AdaBoost), evaluated on a held-out test set of 2,110 customers.
+
+| Metric | Default threshold (0.50) | Tuned threshold (0.36) |
+|---|---|---|
+| Recall (churn) | 0.570 | **0.772** |
+| Precision (churn) | 0.672 | 0.544 |
+| F1 (churn) | 0.617 | **0.638** |
+| Accuracy | 0.812 | 0.767 |
+
+**ROC-AUC: 0.862 | PR-AUC: 0.689**
+
+Lowering the threshold finds 77% of the customers who leave instead of 57%. The cost is more false alarms: about 54% of flagged customers actually churn. That trade makes sense when losing a customer costs more than contacting one.
+
+## What drives churn in this data
+
+| Group | Churn rate |
+|---|---|
+| Month-to-month contract | 42.7% |
+| One-year contract | 11.3% |
+| Two-year contract | 2.8% |
+| First 12 months with the company | 47.4% |
+| More than 48 months | 9.5% |
+| Pays by electronic check | 45.3% |
+| Fiber optic internet | 41.9% |
+
+These are associations in the data, not proof of cause.
+
+## Methodology
+
+1. **Cleaning:** `TotalCharges` is stored as text; 11 customers with zero tenure had no value and were removed.
+2. **Split:** stratified 70/30 train/test split, done before fitting any preprocessing.
+3. **Preprocessing:** one-hot encoding and scaling inside a pipeline, to avoid data leakage.
+4. **Imbalance:** compared three setups with 5-fold cross-validation: no handling, class weights, and SMOTE.
+5. **Models compared:** Logistic Regression, Random Forest, XGBoost, Gradient Boosting, AdaBoost and a voting ensemble, ranked by PR-AUC.
+6. **Threshold:** chosen on out-of-fold training predictions, so the test set was not used to pick it.
 
 ## Project Structure
 
 ```
-project_root/
+customer-churn-prediction/
 ├── app.py                         # Streamlit app
 ├── model/
 │   ├── __init__.py
@@ -51,52 +87,10 @@ The pinned versions in `requirements.txt` were checked together with `pip instal
 
 ## Run the App
 
-1. Open `customer-churn-prediction.ipynb` and **Run All** (creates `model/churn_model.joblib`).
-2. Start Streamlit:
+The trained model is already in `model/churn_model.joblib`, so you can start the app directly:
 
 ```bash
 streamlit run app.py
 ```
 
-## Methodology
-
-1. **EDA** - churn rate, distributions, correlation, missing values (e.g. `TotalCharges` is text in Telco and needs `pd.to_numeric(errors="coerce")`).
-2. **Preprocessing** - drop ID columns, encode categoricals (One-Hot), scale numerics, **stratified** train/test split.
-3. **Handling imbalance** (use one or compare both):
-   - **SMOTE** - applied on the *training set only*, inside an `imblearn.pipeline.Pipeline` to avoid data leakage.
-   - **Class weighting** - `class_weight="balanced"` (sklearn) or `scale_pos_weight` (XGBoost).
-4. **Models** - Logistic Regression (baseline), Random Forest, XGBoost.
-5. **Evaluation** - Accuracy is misleading on imbalanced data; use **Recall, Precision, F1, ROC-AUC, PR-AUC** and the confusion matrix. Tune the decision threshold to favor recall on the churn class.
-6. **Interpretation** - feature importance to identify churn drivers (contract type, tenure, monthly charges, support calls...).
-
-## Minimal Example
-
-```python
-import pandas as pd
-from sklearn.model_selection import train_test_split
-from sklearn.compose import ColumnTransformer
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import classification_report, roc_auc_score
-from imblearn.pipeline import Pipeline
-from imblearn.over_sampling import SMOTE
-
-df = pd.read_csv("data/WA_Fn-UseC_-Telco-Customer-Churn.csv")
-df["TotalCharges"] = pd.to_numeric(df["TotalCharges"], errors="coerce").fillna(0)
-y = (df.pop("Churn") == "Yes").astype(int)
-X = df.drop(columns=["customerID"])
-
-num = X.select_dtypes("number").columns
-cat = X.select_dtypes("object").columns
-pre = ColumnTransformer([("num", StandardScaler(), num),
-                         ("cat", OneHotEncoder(handle_unknown="ignore"), cat)])
-
-pipe = Pipeline([("pre", pre),
-                 ("smote", SMOTE(random_state=42)),
-                 ("clf", RandomForestClassifier(n_estimators=300, random_state=42))])
-
-Xtr, Xte, ytr, yte = train_test_split(X, y, stratify=y, test_size=0.2, random_state=42)
-pipe.fit(Xtr, ytr)
-print(classification_report(yte, pipe.predict(Xte)))
-print("ROC-AUC:", roc_auc_score(yte, pipe.predict_proba(Xte)[:, 1]))
-```
+To retrain it, open `customer-churn-prediction.ipynb` and **Run All**.
